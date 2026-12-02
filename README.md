@@ -68,7 +68,7 @@ The NI acquisition Mac cannot make hard links over SMB, so a sync registers each
 
 ### memory-sync
 
-The Claude project memory for gjesus3 lives in a folder outside OneDrive and outside any repo. Since 2026-11-06 that folder is its own git working tree, pushed to the PRIVATE repo `Rtasseff/gjesus3-memory`. This op keeps it backed up and shared between machines.
+The Claude project memory for gjesus3 lives in a folder outside OneDrive and outside any repo. Since 2026-11-06 that folder is its own git working tree, pushed to the PRIVATE repo `Rtasseff/gjesus3-memory`. This op keeps it backed up and shared between machines. **Being retired** (Ryan, 2026-11-25): Box A no longer runs it since 2026-12-02; dev's end follows (see the Backlog section). The code stays, for an undo.
 
 - **A run:** commits every changed `*.md` (sessions write the folder all day), then `pull --rebase` (the other machine's notes), then `push`. It never resets, force-checks-out or deletes anything.
 - **A conflict** (two machines edited the same note): the rebase is aborted, so the folder goes back exactly as it was, and the pending flag and a notification ask a person to resolve it.
@@ -442,7 +442,8 @@ Known and deliberately not fixed. Low priority -- recorded so it is not rediagno
   Cosmetic, since the index itself is correct. A fix would read the build time from the page's own "generated" stamp, or
   re-stat after a short pause.
 
-- **Retire `memory-sync` on both machines after the gjesus3 web app's walk-through** (Ryan, 2026-11-25). Once Box A
+- **Retire `memory-sync` on both machines after the gjesus3 web app's walk-through** (Ryan, 2026-11-25). **Box A's end
+  done 2026-12-02** (a last sync, then unscheduled and out of its `$ENABLED_OPS`); dev's end next. Once Box A
   settles into production and dev into development, their memories no longer need to be shared. Steps, undo and reasons:
   gjesus3's `tasks\BACKLOG.md`, "Retire the Claude memory sync on both machines". Until then, a `diverged-same-notes`
   failure (both machines changed one note, usually `MEMORY.md`) is cleared by hand in the memory folder: if

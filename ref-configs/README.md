@@ -19,7 +19,7 @@ rebuilt, and the table below says who runs what.
 | | | | `wsl-backup` | daily 14:00 |
 | **Box A** (`bmg-wks-ryan`) | 10.10.3.195 | [`instance.bmg-wks-ryan.ps1`](instance.bmg-wks-ryan.ps1) | `gjesus3-relink` | daily 02:30 |
 | | | | `finder-refresh` | daily 03:00 |
-| | | | `memory-sync` | daily 22:45 (after dev's) |
+| | | | ~~`memory-sync`~~ | **retired here 2026-12-02** (Ryan's go): unscheduled, out of `$ENABLED_OPS` |
 | | | | `molecubes-tunnel` (the NI Mac's landing pad) | at sign-in, long-running |
 
 **No `wsl-backup` on Box A, by decision** (Ryan, 2026-12-02): "there should be nothing on WSL that we cannot recreate
@@ -27,8 +27,10 @@ if lost." Box A's WSL holds only what gjesus3-pilot's `tools\DEPLOY_MACHINE.md` 
 Box A's `$ENABLED_OPS`.
 
 The gjesus3 jobs (`gjesus3-relink`, `finder-refresh`) moved from dev to Box A on 2026-11-19. Each of them runs on
-**one** machine only: two machines running the same registry job would race each other. `memory-sync` deliberately
-runs on both, at different times, because each machine's Claude sessions write their own memory folder.
+**one** machine only: two machines running the same registry job would race each other. `memory-sync` ran on both, at
+different times, because each machine's Claude sessions write their own memory folder. It is being retired (Ryan,
+2026-11-25): Box A's end on 2026-12-02; dev's end next, by dev's session (gjesus3's BACKLOG, "Retire the Claude memory
+sync on both machines").
 
 Every scheduled operation runs **only while Ryan is signed in** on that machine. After a restart, sign in again (Remote
 Desktop is fine; close the window rather than signing out).
