@@ -22,6 +22,10 @@ rebuilt, and the table below says who runs what.
 | | | | `memory-sync` | daily 22:45 (after dev's) |
 | | | | `molecubes-tunnel` (the NI Mac's landing pad) | at sign-in, long-running |
 
+**No `wsl-backup` on Box A, by decision** (Ryan, 2026-12-02): "there should be nothing on WSL that we cannot recreate
+if lost." Box A's WSL holds only what gjesus3-pilot's `tools\DEPLOY_MACHINE.md` §4 says how to rebuild; don't add it to
+Box A's `$ENABLED_OPS`.
+
 The gjesus3 jobs (`gjesus3-relink`, `finder-refresh`) moved from dev to Box A on 2026-11-19. Each of them runs on
 **one** machine only: two machines running the same registry job would race each other. `memory-sync` deliberately
 runs on both, at different times, because each machine's Claude sessions write their own memory folder.
