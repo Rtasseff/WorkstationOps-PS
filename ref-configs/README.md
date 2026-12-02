@@ -12,7 +12,7 @@ rebuilt, and the table below says who runs what.
 
 | Machine | Address | Its file here | Operations it runs | When |
 |---|---|---|---|---|
-| **dev workstation** (`BMG-RTASSEFF`, `$INSTANCE_NAME` "dev-workstation") | 10.10.2.195 | [`instance.dev-workstation.ps1`](instance.dev-workstation.ps1) | `memory-sync` | daily 22:30 |
+| **dev workstation** (`BMG-RTASSEFF`, `$INSTANCE_NAME` "dev-workstation") | 10.10.2.195 | [`instance.dev-workstation.ps1`](instance.dev-workstation.ps1) | ~~`memory-sync`~~ | **retired here 2026-12-02** (Ryan's go): unscheduled, out of `$ENABLED_OPS` |
 | | | | `molecubes-tunnel` (the NI Mac's landing pad) | at sign-in, long-running. **Being retired** once Box A's tunnel has proven itself; see gjesus3's STATUS |
 | | | | `omero-web-forward` (4080), `xnat-web-forward` (4081), `oadata-web-forward` (4082) | at sign-in, long-running |
 | | | | `vps-backup` | daily 05:00 |
@@ -28,9 +28,9 @@ Box A's `$ENABLED_OPS`.
 
 The gjesus3 jobs (`gjesus3-relink`, `finder-refresh`) moved from dev to Box A on 2026-11-19. Each of them runs on
 **one** machine only: two machines running the same registry job would race each other. `memory-sync` ran on both, at
-different times, because each machine's Claude sessions write their own memory folder. It is being retired (Ryan,
-2026-11-25): Box A's end on 2026-12-02; dev's end next, by dev's session (gjesus3's BACKLOG, "Retire the Claude memory
-sync on both machines").
+different times, because each machine's Claude sessions write their own memory folder. It is **retired on both machines since 2026-12-02** (Ryan's word, 2026-11-25 and 2026-12-02): no machine runs it. Each
+machine keeps its memory folder; the private repo stays as an archive; the op's code stays, for an undo (gjesus3's
+BACKLOG, "Retire the Claude memory sync on both machines").
 
 Every scheduled operation runs **only while Ryan is signed in** on that machine. After a restart, sign in again (Remote
 Desktop is fine; close the window rather than signing out).

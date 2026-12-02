@@ -15,7 +15,7 @@ aggregate.
 | `vps-backup` | Daily @ 03:00 | Pull latest ReDIB DB + files backups from the VPS to `X:\backup\ReDIB-Portal` |
 | `finder-refresh` | Daily @ 03:00 | Rebuild the gjesus3 researcher Finder index (global + per-project `index.html`) from the registry |
 | `gjesus3-relink` | Daily @ 02:30 | Create the gjesus3 project hard links a Mac sync could not make, from `registries\pending_links.csv` |
-| `memory-sync` | Daily @ 22:30 | Commit, pull and push the Claude project memory folder (a git working tree) to its private GitHub repo |
+| `memory-sync` | **Retired 2026-12-02**, scheduled on no machine (was daily @ 22:30) | Commit, pull and push the Claude project memory folder (a git working tree) to its private GitHub repo |
 | `molecubes-tunnel` | At logon (long-running service) | Windows-side landing pad for the reverse SSH tunnel from the Molecubes PET/CT acquisition box |
 | `omero-web-forward` | At logon (long-running service) | Forward Windows port 4080 to OMERO.web inside WSL for the gjesus3 researcher pilot |
 
@@ -68,7 +68,7 @@ The NI acquisition Mac cannot make hard links over SMB, so a sync registers each
 
 ### memory-sync
 
-The Claude project memory for gjesus3 lives in a folder outside OneDrive and outside any repo. Since 2026-11-06 that folder is its own git working tree, pushed to the PRIVATE repo `Rtasseff/gjesus3-memory`. This op keeps it backed up and shared between machines. **Being retired** (Ryan, 2026-11-25): Box A no longer runs it since 2026-12-02; dev's end follows (see the Backlog section). The code stays, for an undo.
+The Claude project memory for gjesus3 lives in a folder outside OneDrive and outside any repo. Since 2026-11-06 that folder is its own git working tree, pushed to the PRIVATE repo `Rtasseff/gjesus3-memory`. This op keeps it backed up and shared between machines. **Retired on both machines 2026-12-02** (Ryan, 2026-11-25 and 2026-12-02): no machine schedules it or lists it in `$ENABLED_OPS`. Each machine keeps its memory folder as it is, and the repo stays as an archive. The code stays, for an undo: put `memory-sync` back in `$ENABLED_OPS` (on Box A with its three overrides, kept as a comment in `ref-configs\instance.bmg-wks-ryan.ps1`), then `.\ops schedule memory-sync`.
 
 - **A run:** commits every changed `*.md` (sessions write the folder all day), then `pull --rebase` (the other machine's notes), then `push`. It never resets, force-checks-out or deletes anything.
 - **A conflict** (two machines edited the same note): the rebase is aborted, so the folder goes back exactly as it was, and the pending flag and a notification ask a person to resolve it.
@@ -442,10 +442,10 @@ Known and deliberately not fixed. Low priority -- recorded so it is not rediagno
   Cosmetic, since the index itself is correct. A fix would read the build time from the page's own "generated" stamp, or
   re-stat after a short pause.
 
-- **Retire `memory-sync` on both machines after the gjesus3 web app's walk-through** (Ryan, 2026-11-25). **Box A's end
-  done 2026-12-02** (a last sync, then unscheduled and out of its `$ENABLED_OPS`); dev's end next. Once Box A
+- **DONE 2026-12-02: `memory-sync` retired on both machines** (Ryan, 2026-11-25; after the gjesus3 web app's
+  walk-through). On each: a last sync, then unscheduled and out of its `$ENABLED_OPS`. Once Box A
   settles into production and dev into development, their memories no longer need to be shared. Steps, undo and reasons:
-  gjesus3's `tasks\BACKLOG.md`, "Retire the Claude memory sync on both machines". Until then, a `diverged-same-notes`
+  gjesus3's `tasks\BACKLOG.md`, "Retire the Claude memory sync on both machines". If it is ever brought back, a `diverged-same-notes`
   failure (both machines changed one note, usually `MEMORY.md`) is cleared by hand in the memory folder: if
   `git merge-tree --write-tree HEAD origin/main` exits 0, run `git rebase origin/main` there, then `.\ops run memory-sync`.
   If it reports a conflict, merge that note by hand.

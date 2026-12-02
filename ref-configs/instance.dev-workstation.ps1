@@ -1,5 +1,5 @@
 # REFERENCE COPY of config\instance.local.ps1 on the dev workstation (BMG-RTASSEFF, 10.10.2.195).
-# As of 2026-11-19. Not read by ops.ps1: only config\instance.local.ps1 is. To rebuild this
+# As of 2026-12-02 (memory-sync retired here). Not read by ops.ps1: only config\instance.local.ps1 is. To rebuild this
 # machine's role, copy this file to config\instance.local.ps1 there (see ref-configs\README.md).
 # Update this copy whenever that file changes.
 # ------------------------------------------------------------------------------------------
@@ -12,7 +12,6 @@
 $INSTANCE_NAME = "dev-workstation"
 
 $ENABLED_OPS = @(
-    "memory-sync",
     "molecubes-tunnel",
     "oadata-web-forward",
     "omero-web-forward",
@@ -20,3 +19,6 @@ $ENABLED_OPS = @(
     "wsl-backup",
     "xnat-web-forward"
 )
+
+# memory-sync RETIRED here 2026-12-02 (Ryan's go): last sync 14:25, task unscheduled.
+# Undo: add "memory-sync" back to the list above, then '.\ops schedule memory-sync'.
