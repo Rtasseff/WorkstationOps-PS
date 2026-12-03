@@ -21,6 +21,8 @@ rebuilt, and the table below says who runs what.
 | | | | `finder-refresh` | daily 03:00 |
 | | | | ~~`memory-sync`~~ | **retired here 2026-12-02** (Ryan's go): unscheduled, out of `$ENABLED_OPS` |
 | | | | `molecubes-tunnel` (the NI Mac's landing pad) | at sign-in, long-running |
+| | | | `web-app` (the gjesus3 web app, port 5002) | **not yet: at the switch**, on Ryan's word in Box A's session. At sign-in, long-running |
+| | | | `web-app-night-run` (its night run) | **not yet: at the switch**, as above. Daily 21:00 |
 
 **No `wsl-backup` on Box A, by decision** (Ryan, 2026-12-02): "there should be nothing on WSL that we cannot recreate
 if lost." Box A's WSL holds only what gjesus3-pilot's `tools\DEPLOY_MACHINE.md` §4 says how to rebuild; don't add it to
@@ -40,7 +42,7 @@ Desktop is fine; close the window rather than signing out).
 - **The gate.** `ops.ps1` lists, runs and schedules only the operations in `$ENABLED_OPS`. Without the file it does
   nothing but show help, so a fresh clone can never start the whole set by accident.
 - **The overrides.** The file is read again **at the end of each machine-specific config**: `finder-refresh`,
-  `gjesus3-relink`, `memory-sync`, `molecubes-tunnel` and `wsl-backup`. Any value set in it wins over that tracked config.
+  `gjesus3-relink`, `memory-sync`, `molecubes-tunnel`, `web-app` (which `web-app-night-run` shares) and `wsl-backup`. Any value set in it wins over that tracked config.
   The web forwards and `vps-backup` don't read it. The tracked configs still hold the dev workstation's values (its paths,
   its Store Python, its address); other machines override what differs.
 - **Scope an override to its operation** when the variable name is shared, e.g. `$TASK_TIME`, which `gjesus3-relink` and
@@ -60,6 +62,76 @@ Desktop is fine; close the window rather than signing out).
   of" date in the copy's header.
 - **The copies are never read by `ops.ps1`.** Only `config\instance.local.ps1` is, so editing a copy changes nothing on
   any machine.
+- **The same goes for a machine's web app settings file** (`webapp.<machine>.json`, the file `$WEBAPP_CONFIG` names):
+  update its copy here in the same commit as any change to it. It holds paths only, never a secret.
+
+## The web app on Box A (at the switch)
+
+`web-app` and `web-app-night-run` were built and tried on the dev workstation on 2026-12-03, on loopback against a
+throwaway root. **Nothing about them is enabled or scheduled on any machine yet.** Enabling them on Box A, scheduling
+them and the first start happen at the switch, in Box A's own session, on Ryan's word there. The first start on
+`0.0.0.0` happens with Ryan present. Box A's values were decided after the op's brief (gjesus3 coordinator, 2026-12-03).
+
+**Two files on Box A hold them** (Box A's suggestion, Ryan, 2026-12-03):
+
+- **The app's own settings file**, `C:\Users\rtasseff\webapp-prod\webapp.json`. The app reads it through `--config`. It
+  holds the paths: `nas_root`, `production`, `state_dir`, `source_roots`, and no other key (an unknown key makes the
+  app refuse to start). Its reference copy is [`webapp.bmg-wks-ryan.json`](webapp.bmg-wks-ryan.json) here, ready to
+  copy into place at the switch. JSON allows no comments, so its notes are here. Every backslash is doubled, a UNC
+  path's two become four, and a space needs nothing. `production` is `true` only for the real root. The state folder
+  is production's own, not the test copy's (Ryan, 2026-12-03). The shares are by UNC, because a scheduled task sees no
+  mapped drives.
+- **Box A's `config\instance.local.ps1`**, for the op's own settings: which settings file, the host, and plain HTTP.
+  `$GJESUS3_REPO` and `$PYTHON` are already there, naming the `rdm` checkout and python.org's Python 3.13, and the web
+  app uses them as they are. The port stays 5002, the tracked default.
+
+  ```powershell
+  # web-app + web-app-night-run: the gjesus3 web app (switch of <date>, Ryan's go).
+  # Its code and Python are $GJESUS3_REPO and $PYTHON above; its paths are in the JSON file.
+  $WEBAPP_CONFIG     = "C:\Users\rtasseff\webapp-prod\webapp.json"
+  $WEBAPP_HOST       = "0.0.0.0"       # the institute's PCs, plain HTTP (Ryan, 2026-11-24)
+  $WEBAPP_ALLOW_HTTP = $true
+  ```
+
+  and `'web-app', 'web-app-night-run'` added to `$ENABLED_OPS`. The instance file and its copy here
+  (`instance.bmg-wks-ryan.ps1`) change in the same commit. Neither has these lines yet.
+
+**Neither `GJESUS3_WEBAPP_NAS_ROOT` nor `GJESUS3_WEBAPP_STATE_DIR` may be set on Box A.** The app takes them over the
+settings file. `verify` fails while either is set, and the supervisor removes them from the app's environment.
+
+**The test copy** (`C:\Users\rtasseff\webapp-proto\`), to try the op on Box A before the switch. Point `$WEBAPP_CONFIG`
+at a settings file of its own, e.g. `C:\Users\rtasseff\webapp-proto\webapp.json`, and keep `$WEBAPP_HOST` at
+`127.0.0.1` unless Ryan is present:
+
+```json
+{
+  "nas_root": "C:\\Users\\rtasseff\\webapp-proto\\testnas",
+  "state_dir": "C:\\Users\\rtasseff\\webapp-proto\\state"
+}
+```
+
+**Steps at the switch, on Box A:**
+
+1. `git pull --ff-only` here.
+2. Stop the stopgap (`C:\Users\rtasseff\webapp-prod\start_webapp_prod.ps1`) if it runs. The op refuses to start while
+   another process holds port 5002, and it never adopts a copy of the app with other settings.
+3. Copy `ref-configs\webapp.bmg-wks-ryan.json` to `C:\Users\rtasseff\webapp-prod\webapp.json`, if the stopgap has not
+   already made one. If it has, make the two the same. Add the lines above and the two names to
+   `config\instance.local.ps1`, and to `instance.bmg-wks-ryan.ps1` here. Commit and push.
+4. `.\ops verify web-app`: every check passes, including "Production root, and the settings file says production:
+   true".
+5. `.\ops schedule web-app`, then start it through Task Scheduler: `Start-ScheduledTask -TaskName
+   WorkstationOps-web-app`. Not from Git Bash (see step 5 of "Rebuilding a machine's role").
+6. `.\ops status web-app`: `Health: OK`, the version is the checkout's, and `NAS root` is the production root.
+7. `.\ops verify web-app-night-run`, then `.\ops schedule web-app-night-run` (daily 21:00). A first
+   `.\ops run web-app-night-run` by hand is safe: it queues the NI night queue and the action log copy.
+
+**Only Box A can show** what dev's loopback test could not: the production root and `--production`, `0.0.0.0` and
+Kaspersky's inbound decision, the UNC source shares, the real Molecubes tunnel (up and down), python.org's Python
+under Task Scheduler at logon, and the visible window.
+
+**Deploying a new app version** from then on: `.\ops restart web-app`. It pulls `main` in the `rdm` checkout, waits
+for an idle worker, and restarts the app, which the supervisor brings back.
 
 ## Rebuilding a machine's role
 

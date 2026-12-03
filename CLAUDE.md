@@ -122,6 +122,25 @@ persistent landing pad / forward. Consequences:
   Logon triggers are scoped to the registering user via `UserId` — without that they
   fire on **any** user's logon.
 
+## web-app: a service op without the tunnel engine
+
+`web-app` supervises the gjesus3 web app's python process directly; `web-app-night-run` is its 21:00 trigger. Both
+read `config\web-app.conf.ps1` and share `lib\web-app-client.ps1`. Keep these properties:
+
+- **Test on loopback only, against a throwaway root.** Never a real root, never `--production`, never `0.0.0.0` (Ryan
+  must be present for a listener other machines can reach). `run` refuses ops missing from `$ENABLED_OPS`, so test from
+  a scratch copy of the repo with its own `config\instance.local.ps1`, never by adding the op to a machine's real list.
+- **The paths live only in the app's JSON settings file** (`$WEBAPP_CONFIG`, passed as `--config`). Never add
+  `--nas-root`, `--state-dir`, `--production` or `--source-root` to the command line: a command-line value wins over
+  the file, as do the environment variables `GJESUS3_WEBAPP_NAS_ROOT` / `GJESUS3_WEBAPP_STATE_DIR` (verify fails on
+  them; the supervisor drops them for the app).
+- **`/health` and `/night-run` answer only loopback.** Requests set `Proxy = $null`: through a proxy the call is no
+  longer from this machine, and the app answers 404.
+- **The supervisor restarts only on process exit**, never on a slow or `ok: false` health page: that would interrupt the
+  running job. It adopts a leftover app only when the command line is exactly the op's.
+- **`restart` never stops the app without something to start it again**: the supervisor (through
+  `logs\web-app.restart`) or the scheduled task. It checks for one before it pulls or stops anything.
+
 ## wsl-backup must never stop WSL by accident
 
 A scheduled run killed a 25-hour GPU queue on 2026-11-01, because the running check

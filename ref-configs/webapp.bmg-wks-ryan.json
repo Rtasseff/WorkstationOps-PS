@@ -1,0 +1,9 @@
+{
+  "nas_root": "\\\\GJESUS3\\gjesus3\\gjesus3-data",
+  "production": true,
+  "state_dir": "C:\\Users\\rtasseff\\webapp-prod\\state",
+  "source_roots": [
+    "\\\\cicbiomagune.int\\shares\\goptical\\GOpticalUsers data",
+    "\\\\cicbiomagune.int\\groups\\gjesus"
+  ]
+}

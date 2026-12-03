@@ -288,6 +288,48 @@ function Invoke-Stop {
     Op-Stop
 }
 
+function Invoke-Restart {
+    # Optional, like Op-Stop: a service op that can be restarted onto new code
+    # defines Op-Restart. An explicit, enabled op name is required, because a
+    # restart can start the op (through its supervisor or its scheduled task).
+    if (-not $SubCommand) {
+        $withRestart = @()
+        foreach ($n in (Get-OpNames)) {
+            $content = Get-Content (Join-Path $OpsRoot "operations\$n.ps1") -Raw -ErrorAction SilentlyContinue
+            if ($content -match 'function\s+Op-Restart') { $withRestart += $n }
+        }
+        Write-Host "Usage: .\ops restart <operation> [--force] [--dry-run]" -ForegroundColor Red
+        if ($withRestart.Count -gt 0) {
+            Write-Host "Operations that support restart: $($withRestart -join ', ')"
+        } else {
+            Write-Host "No enabled operation defines Op-Restart."
+        }
+        exit 1
+    }
+
+    try {
+        $opFile = Resolve-OpFile -Name $SubCommand
+    } catch {
+        Write-Host $_.Exception.Message -ForegroundColor Red
+        exit 1
+    }
+    if (-not (Test-OpEnabled -Name $SubCommand)) {
+        Write-Host "Operation '$SubCommand' is not enabled on this instance ($INSTANCE_NAME). Add it to ENABLED_OPS in config\instance.local.ps1 to restart it here." -ForegroundColor Red
+        exit 1
+    }
+    . $opFile
+
+    if (-not (Get-Command Op-Restart -ErrorAction SilentlyContinue)) {
+        Write-Host "Operation '$SubCommand' has no restart action." -ForegroundColor Yellow
+        return
+    }
+
+    $splat = @{}
+    if ($ExtraArgs -contains "--force")   { $splat['Force']  = $true }
+    if ($ExtraArgs -contains "--dry-run") { $splat['DryRun'] = $true }
+    Op-Restart @splat
+}
+
 function Invoke-Logs {
     $target = $null
     $n = 50
@@ -305,8 +347,11 @@ function Invoke-Logs {
     }
 
     $logDir = Join-Path $OpsRoot "logs"
-    $filter = if ($target) { "$target-*.log" } else { "*.log" }
-    $latest = Get-ChildItem -Path $logDir -Filter $filter -ErrorAction SilentlyContinue |
+    # Exactly <op>-YYYY-MM-DD.log: a plain "<op>-*.log" would also match another
+    # op whose name extends this one (web-app vs web-app-night-run).
+    $pattern = if ($target) { "^$([regex]::Escape($target))-\d{4}-\d{2}-\d{2}\.log$" } else { '\.log$' }
+    $latest = Get-ChildItem -Path $logDir -Filter "*.log" -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -match $pattern } |
         Sort-Object LastWriteTime -Descending | Select-Object -First 1
 
     if (-not $latest) {
@@ -343,6 +388,9 @@ function Invoke-Help {
         --dry-run             Show what would happen without doing it
         --scheduled           Non-interactive (used by Task Scheduler)
     stop <op>                 Stop a long-running operation (service ops only)
+    restart <op> [options]    Restart a service op onto new code (ops that define it)
+        --force               Do not wait for running work to finish
+        --dry-run             Show what would happen without doing it
     logs [<op>] [N]           Tail latest log (default 50 lines)
     help                      Show this message
 
@@ -366,6 +414,7 @@ switch ($Command) {
     "unschedule"  { Invoke-Unschedule }
     "run"         { Invoke-Run }
     "stop"        { Invoke-Stop }
+    "restart"     { Invoke-Restart }
     "logs"        { Invoke-Logs }
     "help"        { Invoke-Help }
     "--help"      { Invoke-Help }

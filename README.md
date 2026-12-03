@@ -18,6 +18,8 @@ aggregate.
 | `memory-sync` | **Retired 2026-12-02**, scheduled on no machine (was daily @ 22:30) | Commit, pull and push the Claude project memory folder (a git working tree) to its private GitHub repo |
 | `molecubes-tunnel` | At logon (long-running service) | Windows-side landing pad for the reverse SSH tunnel from the Molecubes PET/CT acquisition box |
 | `omero-web-forward` | At logon (long-running service) | Forward Windows port 4080 to OMERO.web inside WSL for the gjesus3 researcher pilot |
+| `web-app` | At logon (long-running service) | Run the gjesus3 web app (port 5002) and start it again if it dies; `restart` deploys new code |
+| `web-app-night-run` | Daily @ 21:00 | Tell the gjesus3 web app to start its night run (NI night queue, action log copy to the NAS) |
 
 ### wsl-backup
 
@@ -170,6 +172,7 @@ Claim ports here before adding an instance.
 | 4080 | `omero-web-forward` | OMERO.web for the gjesus3 pilot |
 | 4081 | `xnat-web-forward` | XNAT for the gjesus3 DICOM trial |
 | 4082 | `oadata-web-forward` | OAData web app |
+| 5002 | `web-app` | the gjesus3 web app itself, not a forward (5000 and 5001 are its two old exes) |
 
 ### omero-web-forward
 
@@ -234,6 +237,81 @@ the OAData web app at `http://10.10.2.195:4082/`.
   oadata-web-forward`, delete `operations\oadata-web-forward.ps1` +
   `config\oadata-web-forward.conf.ps1`, and free port 4082 in the table above
 
+### web-app
+
+The gjesus3 web app (`tools\webapp\app.py` in the gjesus3 repository) as a long-running service: one Python
+process, started at logon and started again if it dies. Added 2026-12-03 for Box A's switch to the web app. Ryan's rule
+(2026-11-20): the work is the app's, and "the thing that tells it to go is in workstationops".
+
+- **Two places hold the settings.** The paths are in **the app's own settings file**, a JSON file the app reads through
+  `--config` (Box A's suggestion, Ryan, 2026-12-03). It has the keys `nas_root`, `production` (`true` only for the
+  real root), `state_dir` and `source_roots` (a list), and no others: the app refuses an unknown key. Every backslash in
+  it is doubled. The **op's own settings** are in `config\web-app.conf.ps1`, shared with `web-app-night-run`:
+  `$WEBAPP_CONFIG` (which settings file), `$WEBAPP_PORT`, `$WEBAPP_HOST` and `$WEBAPP_ALLOW_HTTP`. The tracked
+  `$WEBAPP_CONFIG` is empty, so nothing starts until a machine's `config\instance.local.ps1` names a file. A default
+  could only point a test at production, or production at a test. One op runs the test copy or production by naming a
+  different file. The code and Python are `$GJESUS3_REPO` and `$PYTHON`, the same names as `finder-refresh` and
+  `gjesus3-relink`, so one override serves all three. Box A's values, its settings file's reference copy and the test
+  copy's: [`ref-configs\README.md`](ref-configs/README.md).
+- **The command line** is `python -u tools\webapp\app.py --config <file> --port <p> --host <h> --no-browser`, plus
+  `--allow-http` when set. It repeats no path, because a command-line value would win over the file. So would the
+  environment variables `GJESUS3_WEBAPP_NAS_ROOT` and `GJESUS3_WEBAPP_STATE_DIR`: the supervisor removes them from the
+  app's environment and logs a warning, and `verify` fails while either is set on the machine. The app's output goes to
+  `logs\web-app.app-out.txt` / `.app-err.txt`, and the last lines of the error file are copied into the op's log
+  whenever the app exits.
+- **The supervisor** checks the process every 5 s. After a crash of an app that had been up, it starts it again after
+  5 s. While it keeps failing to start (the root unreadable, the port taken), the pause grows from 15 s to 10 min, and a
+  scheduled run notifies after three failures in a row, then once an hour while they continue. It **never** restarts
+  the app because `/health` is slow or says `ok: false`: an unreadable NAS or a full page pool is for a person to judge,
+  and a restart would interrupt the running job. A supervisor that was killed without `stop` leaves the app running;
+  the next supervisor adopts it rather than starting a second one, but only if its command line is exactly the op's.
+  A copy with other settings (a stopgap started by hand), or anything else on the port, is refused every 60 s until
+  someone stops it.
+- **Status** reads `GET http://127.0.0.1:5002/health` (the app answers it only from the machine itself) and flags:
+  `ok` false (NAS root unreadable, or the job worker died), a job running over 4 h (probably stuck: it holds the one
+  worker), the registry lock held over 1 h, and the app running with another root or production flag than its
+  settings file now says (a restart picks the file up). Jobs waiting,
+  the NI night queue, the Data Office's pending counts, the last night run and the version are reported. If the
+  checkout is ahead of the version the app runs, status says a restart would run it. A copy of the app started by hand
+  holds the port and is never shown as plain OK.
+- **`.\ops restart web-app`** runs `git pull --ff-only` in the checkout (which must be on `main`), waits up to 60 min
+  for the worker to be idle with nothing waiting, then stops the app. The supervisor starts it again at once, and
+  restart reports the version it came back with. If no supervisor runs, it starts the scheduled task instead. It
+  refuses before pulling or stopping anything if neither exists. `--force` does not wait: the running job is marked
+  **interrupted**, and running it again is safe (what is already in gjesus3 is skipped). `--dry-run` shows each step.
+  A failed pull, a busy worker at the deadline, or a `/health` that gives nothing usable means nothing is restarted.
+  When pages hang while the worker is idle, the server's 30-request pool is full: `restart --force`.
+- **`.\ops verify web-app`** reads the settings file the way the app does and checks: valid JSON with only known keys,
+  a `nas_root`, a `state_dir`, `production` a true/false, `source_roots` a list of full paths, and neither environment
+  override set. Then it checks that Python imports `flask` and `cheroot`, the checkout and its branch, and that the root
+  is an RDM System root. It also checks that `production` agrees with `registries\.production` (each way), that the
+  state folder exists and is not under the root, that the source folders are reachable, and that the port is free or
+  held by this op's app.
+- **`.\ops stop web-app`** stops the supervisor, then the app, and says which job, if any, it interrupted.
+- **Scheduled at logon** (`WorkstationOps-web-app`), the service-op contract (`PT0S`, user-scoped trigger, 1-minute
+  delay). Known, as for the tunnels: a visible window; closing it stops the app.
+- **Plain HTTP to the institute's PCs** (`$WEBAPP_HOST = "0.0.0.0"` with `$WEBAPP_ALLOW_HTTP`) is Ryan's ruling of
+  2026-11-24. The first start on `0.0.0.0` happens with Ryan present. Agents make no firewall or antivirus change.
+
+### web-app-night-run
+
+The daily 21:00 trigger of the web app's night run: one local call, `POST http://127.0.0.1:5002/night-run`. It runs
+after the day's acquisitions and before the 02:30 `gjesus3-relink` and 03:00 `finder-refresh`. The app queues the work
+as jobs on its one worker, and this op does not wait for them: the NI night queue, oldest first and up to the nightly
+number, and the copy of its action log to `<root>\registries\webapp\actions.jsonl`. `.\ops status web-app` and the
+app's administration page show them.
+
+- **202 and started:** logged with the scan count and job ids
+- **202, "a night run is already going":** a second trigger does nothing; logged, not a problem
+- **202, tunnel down** (the Molecubes box after a restart, until someone signs in there): a **warning**, not an error.
+  Nothing is pulled, the queue is kept, and the next night tries again. A scheduled run notifies
+- **202, no `ni`:** the app has no NI box mode, so only the action log is copied
+- **No answer, or any other answer:** an error. It sets the pending flag (`OVERDUE` in status) and, on a scheduled run,
+  a notification, which come back every night until a trigger gets through. Nothing is lost: the queue is in the app's
+  state folder
+- **Status** shows the trigger's state and the app's own record of the last night run (`ni.last_night` on `/health`):
+  the tunnel down at the last run, or no night run for 30 h, is flagged
+
 ## Instance config: which machine is this?
 
 Since 2026-11-05 every machine needs `config\instance.local.ps1` (gitignored). It names the machine and
@@ -250,7 +328,7 @@ notepad config\instance.local.ps1   # set INSTANCE_NAME and ENABLED_OPS
   name cover only the enabled ops. `unschedule <op>` works on any op, because decommissioning needs it.
 - **Removing an op from `ENABLED_OPS` does not remove its scheduled task.** Run `.\ops unschedule <op>` first.
 - The file is read again at the end of each machine-specific config (`finder-refresh`, `gjesus3-relink`,
-  `memory-sync`, `molecubes-tunnel`, `wsl-backup`), so it can override any path there for this machine, e.g.
+  `memory-sync`, `molecubes-tunnel`, `web-app`, `wsl-backup`), so it can override any path there for this machine, e.g.
   `$GJESUS3_REPO`, `$PYTHON` or `$WORKSTATION_IP`. Nothing machine-specific needs editing in a tracked file.
 - **Which machine runs what, and a reference copy of each machine's file:** [`ref-configs\`](ref-configs/README.md).
 - Why: gjesus3's jobs move to a second machine (Box A) while this workstation keeps the backups and the
@@ -289,7 +367,8 @@ every registered operation; with an argument they target just that one.
 | `.\ops run <op> --force` | Skip confirmation prompts |
 | `.\ops run <op> --dry-run` | Show what would happen without doing it |
 | `.\ops stop <op>` | Stop a long-running service op. Requires an explicit op name, and only works for ops that define `Op-Stop` (batch ops report that they have none) |
-| `.\ops logs [<op>] [N]` | Show last N lines of the latest log (default 50) |
+| `.\ops restart <op> [--force] [--dry-run]` | Restart a service op onto new code. Requires an explicit, enabled op name, and only works for ops that define `Op-Restart` (today `web-app`) |
+| `.\ops logs [<op>] [N]` | Show last N lines of the latest log (default 50). With an op, only that op's own `<op>-YYYY-MM-DD.log` |
 | `.\ops help` | Usage info, lists registered operations |
 
 ## Restore procedure

@@ -24,3 +24,6 @@ $ENABLED_OPS = @(
 # $GJESUS3_REPO   = "D:\gjesus3\gjesus3-pilot"
 # $PYTHON         = "C:\Program Files\Python313\python.exe"
 # $WORKSTATION_IP = "<this machine's address, as the Molecubes box sees it>"
+# web-app and web-app-night-run start nothing until this names the app's JSON settings file
+# (its paths; Box A's values and a reference copy: ref-configs\README.md):
+# $WEBAPP_CONFIG  = "C:\Users\<you>\webapp-proto\webapp.json"
