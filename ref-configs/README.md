@@ -21,8 +21,8 @@ rebuilt, and the table below says who runs what.
 | | | | `finder-refresh` | daily 03:00 |
 | | | | ~~`memory-sync`~~ | **retired here 2026-12-02** (Ryan's go): unscheduled, out of `$ENABLED_OPS` |
 | | | | `molecubes-tunnel` (the NI Mac's landing pad) | at sign-in, long-running |
-| | | | `web-app` (the gjesus3 web app, port 5002) | **not yet: at the switch**, on Ryan's word in Box A's session. At sign-in, long-running |
-| | | | `web-app-night-run` (its night run) | **not yet: at the switch**, as above. Daily 21:00 |
+| | | | `web-app` (the gjesus3 web app, port 5002) | **since 2026-12-04** (Ryan's go; production). At sign-in, long-running |
+| | | | `web-app-night-run` (its night run) | **since 2026-12-04**, as above. Daily 21:00 |
 
 **No `wsl-backup` on Box A, by decision** (Ryan, 2026-12-02): "there should be nothing on WSL that we cannot recreate
 if lost." Box A's WSL holds only what gjesus3-pilot's `tools\DEPLOY_MACHINE.md` §4 says how to rebuild; don't add it to
@@ -68,9 +68,15 @@ Desktop is fine; close the window rather than signing out).
 ## The web app on Box A (at the switch)
 
 `web-app` and `web-app-night-run` were built and tried on the dev workstation on 2026-12-03, on loopback against a
-throwaway root. **Nothing about them is enabled or scheduled on any machine yet.** Enabling them on Box A, scheduling
-them and the first start happen at the switch, in Box A's own session, on Ryan's word there. The first start on
-`0.0.0.0` happens with Ryan present. Box A's values were decided after the op's brief (gjesus3 coordinator, 2026-12-03).
+throwaway root. **✅ Live on Box A since 2026-12-04** (Ryan's go, Ryan present): tried first on the test copy that
+morning (started through Task Scheduler, answered on the LAN, back by itself 17 s after its python was killed, a night
+run delivered by hand), then switched to production the same day; both tasks scheduled. Box A's values were decided
+after the op's brief (gjesus3 coordinator, 2026-12-03).
+
+**Not in the steps below, done at the switch:** production's state folder was prepared by hand first: the accounts
+(`users.json`, `secret.key`) copied from the test copy's `state\`, nothing else (a fresh action log and job list), and
+`state\ni_pull.json` naming production's own NI landing folder, `C:\Users\rtasseff\webapp-prod\ni_landing`. The test
+copy's settings file is `C:\Users\rtasseff\webapp-proto\webapp.json`; it shares port 5002, so only one runs at a time.
 
 **Two files on Box A hold them** (Box A's suggestion, Ryan, 2026-12-03):
 
@@ -94,7 +100,7 @@ them and the first start happen at the switch, in Box A's own session, on Ryan's
   ```
 
   and `'web-app', 'web-app-night-run'` added to `$ENABLED_OPS`. The instance file and its copy here
-  (`instance.bmg-wks-ryan.ps1`) change in the same commit. Neither has these lines yet.
+  (`instance.bmg-wks-ryan.ps1`) change in the same commit. Both have them since 2026-12-04.
 
 **Neither `GJESUS3_WEBAPP_NAS_ROOT` nor `GJESUS3_WEBAPP_STATE_DIR` may be set on Box A.** The app takes them over the
 settings file. `verify` fails while either is set, and the supervisor removes them from the app's environment.
