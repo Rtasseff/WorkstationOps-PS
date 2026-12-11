@@ -230,8 +230,19 @@ answering" every 20 s, day and night: about 840 KB a day per op, in the OneDrive
   re-register them as enabled, and `.\ops status` would show them offline.
 - The op files, their configs and ports 4080 / 4081 in the allocation table stay as they are.
 
-**To restart one** (OMERO: `omero-web-forward`, `WorkstationOps-OmeroWebForward`, port 4080. XNAT:
+These forwarders are switched on and off by hand, along with their pilot. The forwarding engine is not changed for
+this, because the Molecubes tunnel shares it (Ryan, 2026-12-11). When a pilot stops, switch its forwarder off; when it
+comes back, switch it on. image-server-leader decides when the pilots go up and down. Ryan or this repo's session
+runs the steps below.
+
+**To switch one off** (OMERO: `omero-web-forward`, `WorkstationOps-OmeroWebForward`, port 4080. XNAT:
 `xnat-web-forward`, `WorkstationOps-XnatWebForward`, port 4081):
+
+1. `.\ops stop omero-web-forward`
+2. `Disable-ScheduledTask -TaskName WorkstationOps-OmeroWebForward` (disable, don't delete).
+3. Take it out of `$ENABLED_OPS` in `config\instance.local.ps1`, and out of `ref-configs\instance.dev-workstation.ps1`.
+
+**To restart one:**
 
 1. Start the pilot itself first, from its runbook (`gjesus3-tools\06_omero_trial_runbook.md` or
    `08_xnat_trial_runbook.md`). The forward has nothing to forward until its containers answer inside WSL.
@@ -556,7 +567,9 @@ Known and deliberately not fixed. Low priority -- recorded so it is not rediagno
   `git merge-tree --write-tree HEAD origin/main` exits 0, run `git rebase origin/main` there, then `.\ops run memory-sync`.
   If it reports a conflict, merge that note by hand.
 
-- **Proposed, for Ryan's say: a tunnel-engine op whose upstream is down logs every 20 s, forever, in OneDrive.**
+- **Declined (Ryan, 2026-12-11): no engine change for this. Switch the unused forwarders off instead.** The
+  forwarding engine is shared with the Molecubes tunnel and stays as it is; see "Paused: restarting the image-server
+  forwards". Kept for the record: a tunnel-engine op whose upstream is down logs every 20 s, forever, in OneDrive.
   Found 2026-12-11. `omero-web-forward` and `xnat-web-forward` wrote "Upstream not answering" about every 20 s from
   the pilots' stop (2026-11-23) until they were paused. That came to about 840 KB a day each, about 21 MB in all, in
   `logs\`, which is in the OneDrive folder, where the files kept getting stuck in the sync. Two fixes, either or both:
