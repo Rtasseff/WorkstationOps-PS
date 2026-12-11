@@ -17,7 +17,7 @@ aggregate.
 | `gjesus3-relink` | Daily @ 02:30 | Create the gjesus3 project hard links a Mac sync could not make, from `registries\pending_links.csv` |
 | `memory-sync` | **Retired 2026-12-02**, scheduled on no machine (was daily @ 22:30) | Commit, pull and push the Claude project memory folder (a git working tree) to its private GitHub repo |
 | `molecubes-tunnel` | At logon (long-running service) | Windows-side landing pad for the reverse SSH tunnel from the Molecubes PET/CT acquisition box |
-| `omero-web-forward` | At logon (long-running service) | Forward Windows port 4080 to OMERO.web inside WSL for the gjesus3 researcher pilot |
+| `omero-web-forward` | At logon (long-running service). **Paused since 2026-12-11**, as is `xnat-web-forward` (port 4081): see "Paused: restarting the image-server forwards" | Forward Windows port 4080 to OMERO.web inside WSL for the gjesus3 researcher pilot |
 | `web-app` | At logon (long-running service) | Run the gjesus3 web app (port 5002) and start it again if it dies; `restart` deploys new code |
 | `web-app-night-run` | Daily @ 21:00 | Tell the gjesus3 web app to start its night run (NI night queue, action log copy to the NAS) |
 
@@ -215,6 +215,33 @@ of the image-server spike; `omero-web-forward` is the microscopy arm.
 - When the trial ends: `.\ops unschedule xnat-web-forward`, `.\ops stop
   xnat-web-forward`, delete `operations\xnat-web-forward.ps1` +
   `config\xnat-web-forward.conf.ps1`, and free port 4081 in the table above
+
+### Paused: restarting the image-server forwards
+
+**`omero-web-forward` and `xnat-web-forward` are paused on the dev workstation since 2026-12-11** (Ryan's go). The
+pilots themselves have been stopped since 2026-11-23, so both supervisors only retried. Each logged "Upstream not
+answering" every 20 s, day and night: about 840 KB a day per op, in the OneDrive folder. What was done:
+
+- Both stopped with `.\ops stop <op>`: supervisor, forwarders and their own WSL keepalives. The pilots' containers were
+  not touched.
+- Their logon tasks `WorkstationOps-OmeroWebForward` and `WorkstationOps-XnatWebForward` are **disabled, not
+  deleted**. Each keeps its trigger and its action (`ops.ps1 run <op> --scheduled`).
+- Both are out of the dev workstation's `$ENABLED_OPS`, with a note there. Otherwise a plain `.\ops schedule` would
+  re-register them as enabled, and `.\ops status` would show them offline.
+- The op files, their configs and ports 4080 / 4081 in the allocation table stay as they are.
+
+**To restart one** (OMERO: `omero-web-forward`, `WorkstationOps-OmeroWebForward`, port 4080. XNAT:
+`xnat-web-forward`, `WorkstationOps-XnatWebForward`, port 4081):
+
+1. Start the pilot itself first, from its runbook (`gjesus3-tools\06_omero_trial_runbook.md` or
+   `08_xnat_trial_runbook.md`). The forward has nothing to forward until its containers answer inside WSL.
+2. Add the op back to `$ENABLED_OPS` in `config\instance.local.ps1`, and to `ref-configs\instance.dev-workstation.ps1`.
+3. Switch its task back on and start it the way it is scheduled, not from Git Bash:
+   `Enable-ScheduledTask -TaskName WorkstationOps-OmeroWebForward`, then
+   `Start-ScheduledTask -TaskName WorkstationOps-OmeroWebForward`. If the task has gone missing,
+   `.\ops schedule omero-web-forward` registers it again.
+4. Check: `.\ops status omero-web-forward` shows `Port 4080: OK`, and `http://10.10.2.195:4080/` opens from another
+   PC on the hardwired network. `.\ops logs omero-web-forward` should show "port 4080 verified end-to-end".
 
 ### oadata-web-forward
 
@@ -528,6 +555,16 @@ Known and deliberately not fixed. Low priority -- recorded so it is not rediagno
   failure (both machines changed one note, usually `MEMORY.md`) is cleared by hand in the memory folder: if
   `git merge-tree --write-tree HEAD origin/main` exits 0, run `git rebase origin/main` there, then `.\ops run memory-sync`.
   If it reports a conflict, merge that note by hand.
+
+- **Proposed, for Ryan's say: a tunnel-engine op whose upstream is down logs every 20 s, forever, in OneDrive.**
+  Found 2026-12-11. `omero-web-forward` and `xnat-web-forward` wrote "Upstream not answering" about every 20 s from
+  the pilots' stop (2026-11-23) until they were paused. That came to about 840 KB a day each, about 21 MB in all, in
+  `logs\`, which is in the OneDrive folder, where the files kept getting stuck in the sync. Two fixes, either or both:
+  (a) in `lib\tunnel-engine.ps1`, log the upstream-down warning when it starts, then once an hour while it lasts, and
+  "answering again" when it returns; (b) move `logs\` out of OneDrive, e.g. to a local folder named in the instance
+  file. (a) touches the engine `molecubes-tunnel` shares, so it waits for a quiet moment and a test with
+  `setup\test-tunnel-path.sh`. (b) changes every op's log, lock and pending paths, which `status` and
+  `CLAUDE.md` depend on. The logs already written stay until the 90-day rotation removes them.
 
 ## Adding a new operation
 

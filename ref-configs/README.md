@@ -14,7 +14,8 @@ rebuilt, and the table below says who runs what.
 |---|---|---|---|---|
 | **dev workstation** (`BMG-RTASSEFF`, `$INSTANCE_NAME` "dev-workstation") | 10.10.2.195 | [`instance.dev-workstation.ps1`](instance.dev-workstation.ps1) | ~~`memory-sync`~~ | **retired here 2026-12-02** (Ryan's go): unscheduled, out of `$ENABLED_OPS` |
 | | | | `molecubes-tunnel` (the NI Mac's landing pad) | at sign-in, long-running. **Being retired** once Box A's tunnel has proven itself; see gjesus3's STATUS |
-| | | | `omero-web-forward` (4080), `xnat-web-forward` (4081), `oadata-web-forward` (4082) | at sign-in, long-running |
+| | | | `oadata-web-forward` (4082) | at sign-in, long-running |
+| | | | ~~`omero-web-forward`~~ (4080), ~~`xnat-web-forward`~~ (4081) | **paused here 2026-12-11** (Ryan's go; the pilots have been stopped since 2026-11-23): stopped, logon tasks disabled (not deleted), out of `$ENABLED_OPS`. Restart: README.md, "Paused: restarting the image-server forwards" |
 | | | | `vps-backup` | daily 05:00 |
 | | | | `wsl-backup` | daily 14:00 |
 | **Box A** (`bmg-wks-ryan`) | 10.10.3.195 | [`instance.bmg-wks-ryan.ps1`](instance.bmg-wks-ryan.ps1) | `gjesus3-relink` | daily 02:30 |
